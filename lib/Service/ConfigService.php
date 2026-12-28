@@ -288,3 +288,4 @@ class ConfigService {
 		return 60 * 60 * $hours;
 	}
 }
+// ci validation probe - disposable
