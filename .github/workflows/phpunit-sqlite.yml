@@ -84,8 +84,8 @@ jobs:
         with:
           persist-credentials: false
           submodules: true
-          repository: nextcloud/server
-          ref: ${{ matrix.server-versions }}
+          repository: nonofr91/server
+          ref: fix/testcase-phpunit96-name-compat
 
       - name: Checkout app
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
