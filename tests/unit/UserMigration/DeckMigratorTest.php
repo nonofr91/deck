@@ -27,6 +27,7 @@ use OCP\IL10N;
 use OCP\IUser;
 use OCP\UserMigration\IExportDestination;
 use OCP\UserMigration\IImportSource;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\MockObject\MockObject;
 use Symfony\Component\Console\Output\OutputInterface;
 use Test\TestCase;
@@ -93,6 +94,7 @@ class DeckMigratorTest extends TestCase {
 		);
 	}
 
+	#[Group('DB')]
 	public function testExportWritesBoardsJson(): void {
 		$user = $this->createMock(IUser::class);
 		$user->method('getUID')->willReturn('admin');

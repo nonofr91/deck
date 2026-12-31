@@ -10,3 +10,5 @@ vendor/
 .php_cs.cache
 \.idea/
 settings.json
+tests/.phpunit.cache/
+.php-cs-fixer.cache

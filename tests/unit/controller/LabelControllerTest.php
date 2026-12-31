@@ -28,6 +28,7 @@ use OCA\Deck\Db\Label;
 use OCA\Deck\Service\LabelService;
 use OCP\AppFramework\Controller;
 use OCP\IRequest;
+use PHPUnit\Framework\Attributes\Group;
 
 class LabelControllerTest extends \Test\TestCase {
 
@@ -56,6 +57,7 @@ class LabelControllerTest extends \Test\TestCase {
 		);
 	}
 
+	#[Group('DB')]
 	public function testCreate(): void {
 		$label = $this->createMock(Label::class);
 		$this->labelService->expects($this->once())

@@ -48,6 +48,7 @@ use OCP\IDBConnection;
 use OCP\IUser;
 use OCP\IUserManager;
 use OCP\Log\Audit\CriticalActionPerformedEvent;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\MockObject\MockObject;
 use Psr\Log\LoggerInterface;
 
@@ -153,18 +154,26 @@ class BoardImportServiceTest extends \Test\TestCase {
 		$johndoe
 			->method('getUID')
 			->willReturn('johndoe');
+		$getMatcher = $this->any();
 		$this->userManager
+			->expects($getMatcher)
 			->method('get')
-			->withConsecutive(
-				['admin'],
-				['johndoe']
-			)
-			->willReturnonConsecutiveCalls(
-				$owner,
-				$johndoe
-			);
+			->willReturnCallback(function ($uid) use ($getMatcher, $owner, $johndoe) {
+				$invocation = $getMatcher->numberOfInvocations();
+				if ($invocation === 1) {
+					self::assertSame('admin', $uid);
+				} elseif ($invocation === 2) {
+					self::assertSame('johndoe', $uid);
+				}
+				return match ($uid) {
+					'admin' => $owner,
+					'johndoe' => $johndoe,
+					default => null,
+				};
+			});
 	}
 
+	#[Group('DB')]
 	public function testImportSuccess() {
 		$this->userManager->method('userExists')
 			->willReturn(true);

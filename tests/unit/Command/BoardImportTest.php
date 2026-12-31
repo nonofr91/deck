@@ -52,16 +52,23 @@ class BoardImportTest extends \Test\TestCase {
 
 	public function testExecuteWithSuccess() {
 		$input = $this->createMock(InputInterface::class);
+		$getOptionMatcher = $this->any();
 		$input
+			->expects($getOptionMatcher)
 			->method('getOption')
-			->withConsecutive(
-				['system'],
-				['config']
-			)
-			->will($this->returnValueMap([
-				['system', 'trelloJson'],
-				['config', null]
-			]));
+			->willReturnCallback(function ($option) use ($getOptionMatcher) {
+				$invocation = $getOptionMatcher->numberOfInvocations();
+				if ($invocation === 1) {
+					self::assertSame('system', $option);
+				} elseif ($invocation === 2) {
+					self::assertSame('config', $option);
+				}
+				return match ($option) {
+					'system' => 'trelloJson',
+					'config' => null,
+					default => null,
+				};
+			});
 
 		$output = $this->createMock(OutputInterface::class);
 

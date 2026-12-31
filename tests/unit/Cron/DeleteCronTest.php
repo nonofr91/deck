@@ -127,14 +127,13 @@ class DeleteCronTest extends TestCase {
 		$this->boardMapper->expects($this->once())
 			->method('findToDelete')
 			->willReturn($boards);
-		$this->boardMapper->expects($this->exactly(count($boards)))
+		$deleteMatcher = $this->exactly(count($boards));
+		$this->boardMapper->expects($deleteMatcher)
 			->method('delete')
-			->withConsecutive(
-				[$boards[0]],
-				[$boards[1]],
-				[$boards[2]],
-				[$boards[3]]
-			);
+			->willReturnCallback(function ($board) use ($deleteMatcher, $boards) {
+				self::assertEquals($boards[$deleteMatcher->numberOfInvocations() - 1], $board);
+				return $board;
+			});
 
 		$cards = [ $this->getCard(10) ];
 		$this->cardMapper->expects($this->once())
@@ -169,12 +168,13 @@ class DeleteCronTest extends TestCase {
 		$this->stackMapper->expects($this->once())
 			->method('findToDelete')
 			->willReturn($stacks);
-		$this->stackMapper->expects($this->exactly(count($stacks)))
+		$deleteMatcher = $this->exactly(count($stacks));
+		$this->stackMapper->expects($deleteMatcher)
 			->method('delete')
-			->withConsecutive(
-				[$stacks[0]],
-				[$stacks[1]]
-			);
+			->willReturnCallback(function ($stack) use ($deleteMatcher, $stacks) {
+				self::assertEquals($stacks[$deleteMatcher->numberOfInvocations() - 1], $stack);
+				return $stack;
+			});
 
 		$this->invokePrivate($this->deleteCron, 'run', [null]);
 
