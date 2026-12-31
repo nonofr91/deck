@@ -170,18 +170,24 @@ class AttachmentServiceTest extends TestCase {
 		$fileServiceMock = $this->createMock(FileService::class);
 		$fileAppServiceMock = $this->createMock(FilesAppService::class);
 
-		$appContainer->expects($this->exactly(3))
+		$expectedGets = [
+			[FileService::class],
+			[FilesAppService::class],
+			[MyAttachmentService::class],
+		];
+		$expectedGetReturns = [
+			$fileServiceMock,
+			$fileAppServiceMock,
+			new MyAttachmentService(),
+		];
+		$getMatcher = $this->exactly(3);
+		$appContainer->expects($getMatcher)
 			->method('get')
-			->withConsecutive(
-				[FileService::class],
-				[FilesAppService::class],
-				[MyAttachmentService::class]
-			)
-			->willReturnOnConsecutiveCalls(
-				$fileServiceMock,
-				$fileAppServiceMock,
-				new MyAttachmentService()
-			);
+			->willReturnCallback(function (...$args) use ($getMatcher, $expectedGets, $expectedGetReturns) {
+				$invocation = $getMatcher->numberOfInvocations();
+				self::assertEquals($expectedGets[$invocation - 1], array_slice($args, 0, count($expectedGets[$invocation - 1])));
+				return $expectedGetReturns[$invocation - 1];
+			});
 
 		$application->expects($this->any())
 			->method('getContainer')
@@ -242,16 +248,15 @@ class AttachmentServiceTest extends TestCase {
 			->with(123)
 			->willReturn($attachments);
 
-		$this->attachmentServiceImpl->expects($this->exactly(2))
+		$expectedAttachments = [$attachments[0], $attachments[1]];
+		$extendDataMatcher = $this->exactly(2);
+		$this->attachmentServiceImpl->expects($extendDataMatcher)
 			->method('extendData')
-			->withConsecutive(
-				[$attachments[0]],
-				[$attachments[1]],
-			)
-			->willReturnOnConsecutiveCalls(
-				$attachments[0],
-				$attachments[1],
-			);
+			->willReturnCallback(function ($attachment) use ($extendDataMatcher, $expectedAttachments) {
+				$invocation = $extendDataMatcher->numberOfInvocations();
+				self::assertEquals($expectedAttachments[$invocation - 1], $attachment);
+				return $attachment;
+			});
 
 		$this->assertEquals($attachments, $this->attachmentService->findAll(123, false));
 	}
@@ -280,14 +285,14 @@ class AttachmentServiceTest extends TestCase {
 			->with($this->anything(), 123, false)
 			->willReturn($attachmentsDeleted);
 
-		$this->attachmentServiceImpl->expects($this->exactly(4))
+		$expectedAttachments = [$attachments[0], $attachments[1], $attachmentsDeleted[0], $attachmentsDeleted[1]];
+		$extendDataMatcher = $this->exactly(4);
+		$this->attachmentServiceImpl->expects($extendDataMatcher)
 			->method('extendData')
-			->withConsecutive(
-				[$attachments[0]],
-				[$attachments[1]],
-				[$attachmentsDeleted[0]],
-				[$attachmentsDeleted[1]]
-			);
+			->willReturnCallback(function ($attachment) use ($extendDataMatcher, $expectedAttachments) {
+				$invocation = $extendDataMatcher->numberOfInvocations();
+				self::assertEquals($expectedAttachments[$invocation - 1], $attachment);
+			});
 
 		$this->assertEquals(array_merge($attachments, $attachmentsDeleted), $this->attachmentService->findAll(123, true));
 	}

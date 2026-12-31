@@ -30,6 +30,7 @@ use OCA\Deck\Db\Card;
 use OCA\Deck\Service\AssignmentService;
 use OCA\Deck\Service\CardService;
 use OCP\IRequest;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\MockObject\MockObject;
 use Test\TestCase;
 
@@ -54,6 +55,7 @@ class CardControllerTest extends TestCase {
 		);
 	}
 
+	#[Group('DB')]
 	public function testRead() {
 		$card = $this->createMock(Card::class);
 		$this->cardService->expects($this->once())

@@ -37,6 +37,7 @@ use OCP\IL10N;
 use OCP\IRequest;
 use OCP\IUser;
 use OCP\IUserManager;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\MockObject\MockObject;
 
 class BoardControllerTest extends \Test\TestCase {
@@ -92,6 +93,7 @@ class BoardControllerTest extends \Test\TestCase {
 		);
 	}
 
+	#[Group('DB')]
 	public function testIndex() {
 		$this->boardService->expects($this->once())
 			->method('findAll')

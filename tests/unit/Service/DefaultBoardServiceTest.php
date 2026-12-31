@@ -150,15 +150,21 @@ class DefaultBoardServiceTest extends TestCase {
 		$stackDoneId = '125';
 		$stackDone = $this->assembleTestStack('Done', $stackDoneId, $boardId);
 
-		$this->stackService->expects($this->exactly(4))
+		$expectedCreates = [
+			[$this->l10n->t('Custom lists - click to rename!'),  $boardId, 0],
+			[$this->l10n->t('To Do'), $boardId, 1],
+			[$this->l10n->t('In Progress'), $boardId, 2],
+			[$this->l10n->t('Done'),  $boardId, 3],
+		];
+		$expectedStacks = [$stackCustom, $stackToDo, $stackDoing, $stackDone];
+		$createStackMatcher = $this->exactly(4);
+		$this->stackService->expects($createStackMatcher)
 			->method('create')
-			->withConsecutive(
-				[$this->l10n->t('Custom lists - click to rename!'),  $boardId, 0],
-				[$this->l10n->t('To Do'), $boardId, 1],
-				[$this->l10n->t('In Progress'), $boardId, 2],
-				[$this->l10n->t('Done'),  $boardId, 3]
-			)
-			->willReturnOnConsecutiveCalls($stackCustom, $stackToDo, $stackDoing, $stackDone);
+			->willReturnCallback(function (...$args) use ($createStackMatcher, $expectedCreates, $expectedStacks) {
+				$invocation = $createStackMatcher->numberOfInvocations();
+				self::assertEquals($expectedCreates[$invocation - 1], array_slice($args, 0, count($expectedCreates[$invocation - 1])));
+				return $expectedStacks[$invocation - 1];
+			});
 
 		$cardExampleTask1 = $this->assembleTestCard(
 			'1. Open to learn more about boards and cards',
@@ -186,22 +192,28 @@ class DefaultBoardServiceTest extends TestCase {
 			$this->userId
 		);
 
-		$this->cardService->expects($this->exactly(5))
+		$expectedCreates = [
+			['1. Open to learn more about boards and cards', $stackCustomId, 'text', 0, $this->userId],
+			['2. Drag cards left and right, up and down', $stackToDoId, 'text', 0, $this->userId],
+			['Create your first card!', $stackToDoId, 'text', 1, $this->userId],
+			['3. Apply rich formatting and link content', $stackDoingId, 'text', 0, $this->userId],
+			['4. Share, comment and collaborate!', $stackDoneId, 'text', 0, $this->userId],
+		];
+		$expectedCards = [
+			$cardExampleTask1,
+			$cardExampleTask2,
+			$cardExampleTask3,
+			$cardExampleTask4,
+			$cardExampleTask5,
+		];
+		$createCardMatcher = $this->exactly(5);
+		$this->cardService->expects($createCardMatcher)
 			->method('create')
-			->withConsecutive(
-				['1. Open to learn more about boards and cards', $stackCustomId, 'text', 0, $this->userId],
-				['2. Drag cards left and right, up and down', $stackToDoId, 'text', 0, $this->userId],
-				['Create your first card!', $stackToDoId, 'text', 1, $this->userId],
-				['3. Apply rich formatting and link content', $stackDoingId, 'text', 0, $this->userId],
-				['4. Share, comment and collaborate!', $stackDoneId, 'text', 0, $this->userId]
-			)
-			->willReturnonConsecutiveCalls(
-				$cardExampleTask1,
-				$cardExampleTask2,
-				$cardExampleTask3,
-				$cardExampleTask4,
-				$cardExampleTask5
-			);
+			->willReturnCallback(function (...$args) use ($createCardMatcher, $expectedCreates, $expectedCards) {
+				$invocation = $createCardMatcher->numberOfInvocations();
+				self::assertEquals($expectedCreates[$invocation - 1], array_slice($args, 0, count($expectedCreates[$invocation - 1])));
+				return $expectedCards[$invocation - 1];
+			});
 
 		$result = $this->service->createDefaultBoard($title, $this->userId, $color);
 

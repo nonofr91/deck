@@ -36,6 +36,8 @@ use OCP\AppFramework\Controller;
 use OCP\AppFramework\Http\JSONResponse;
 use OCP\IConfig;
 use OCP\IRequest;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\MockObject\MockObject;
 use Psr\Log\LoggerInterface;
 
@@ -65,9 +67,9 @@ class ExceptionMiddlewareTest extends \Test\TestCase {
 			[new NotFoundException('Not found'), 404, 'Not found']
 		];
 	}
-	/**
-	 * @dataProvider dataAfterException
-	 */
+
+	#[DataProvider('dataAfterException')]
+	#[Group('DB')]
 	public function testAfterException($exception, $status, $message) {
 		$result = $this->exceptionMiddleware->afterException($this->controller, 'bar', $exception);
 		$expected = new JSONResponse([

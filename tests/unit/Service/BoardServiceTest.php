@@ -64,6 +64,8 @@ use OCP\IURLGenerator;
 use OCP\IUser;
 use OCP\IUserManager;
 use OCP\Log\Audit\CriticalActionPerformedEvent;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\MockObject\MockObject;
 use Test\TestCase;
 
@@ -420,6 +422,7 @@ class BoardServiceTest extends TestCase {
 		$this->assertEquals($boardDeleted, $this->service->delete(123));
 	}
 
+	#[Group('DB')]
 	public function testAddAcl() {
 		$user = $this->createMock(IUser::class);
 		$user->method('getUID')->willReturn('admin');
@@ -480,13 +483,14 @@ class BoardServiceTest extends TestCase {
 	}
 
 	/**
-	 * @dataProvider dataAddAclExtendPermission
 	 * @param $currentUserAcl
 	 * @param $providedAcl
 	 * @param $resultingAcl
 	 * @throws NoPermissionException
 	 * @throws \OCA\Deck\BadRequestException
 	 */
+	#[DataProvider('dataAddAclExtendPermission')]
+	#[Group('DB')]
 	public function testAddAclExtendPermission($currentUserAcl, $providedAcl, $resultingAcl) {
 		$existingAcl = new Acl();
 		$existingAcl->setBoardId(123);
@@ -497,29 +501,38 @@ class BoardServiceTest extends TestCase {
 		$existingAcl->setPermissionManage($currentUserAcl[2]);
 
 		if ($currentUserAcl[2]) {
-			$this->permissionService->expects($this->exactly(2))
+			$expectedChecks = [
+				[$this->boardMapper, 123, Acl::PERMISSION_SHARE, null],
+				[$this->boardMapper, 123, Acl::PERMISSION_MANAGE, null],
+			];
+			$checkPermissionMatcher = $this->exactly(2);
+			$this->permissionService->expects($checkPermissionMatcher)
 				->method('checkPermission')
-				->withConsecutive(
-					[$this->boardMapper, 123, Acl::PERMISSION_SHARE, null],
-					[$this->boardMapper, 123, Acl::PERMISSION_MANAGE, null]
-				);
+				->willReturnCallback(function (...$args) use ($checkPermissionMatcher, $expectedChecks) {
+					$expected = $expectedChecks[$checkPermissionMatcher->numberOfInvocations() - 1];
+					self::assertEquals($expected, array_slice($args, 0, count($expected)));
+					return false;
+				});
 		} else {
 			$this->aclMapper->expects($this->once())
 				->method('findAll')
 				->willReturn([$existingAcl]);
 
-			$this->permissionService->expects($this->exactly(2))
+			$expectedChecks = [
+				[$this->boardMapper, 123, Acl::PERMISSION_SHARE, null],
+				[$this->boardMapper, 123, Acl::PERMISSION_MANAGE, null],
+			];
+			$checkPermissionMatcher = $this->exactly(2);
+			$this->permissionService->expects($checkPermissionMatcher)
 				->method('checkPermission')
-				->withConsecutive(
-					[$this->boardMapper, 123, Acl::PERMISSION_SHARE, null],
-					[$this->boardMapper, 123, Acl::PERMISSION_MANAGE, null]
-				)
-				->will(
-					$this->onConsecutiveCalls(
-						true,
-						$this->throwException(new NoPermissionException('No permission'))
-					)
-				);
+				->willReturnCallback(function (...$args) use ($checkPermissionMatcher, $expectedChecks) {
+					$expected = $expectedChecks[$checkPermissionMatcher->numberOfInvocations() - 1];
+					self::assertEquals($expected, array_slice($args, 0, count($expected)));
+					if ($checkPermissionMatcher->numberOfInvocations() === 1) {
+						return true;
+					}
+					throw new NoPermissionException('No permission');
+				});
 
 			$this->permissionService->expects($this->exactly(3))
 				->method('userCan')
@@ -563,22 +576,31 @@ class BoardServiceTest extends TestCase {
 					&& $actual->getLastModifiedAt() > 0;
 			}))
 			->willReturn($acl);
-		$this->eventDispatcher->expects(self::exactly(2))
+		$aclCreatedCheck = function (AclCreatedEvent $event) use ($acl) {
+			$eventAcl = $event->getAcl();
+			return $eventAcl->getBoardId() === $acl->getBoardId()
+				&& $eventAcl->getType() === $acl->getType()
+				&& $eventAcl->getParticipant() === $acl->getParticipant()
+				&& $eventAcl->getPermissionEdit() === $acl->getPermissionEdit()
+				&& $eventAcl->getPermissionShare() === $acl->getPermissionShare()
+				&& $eventAcl->getPermissionManage() === $acl->getPermissionManage()
+				&& $eventAcl->getCreatedAt() > 0
+				&& $eventAcl->getLastModifiedAt() > 0;
+		};
+		$criticalActionCheck = fn (CriticalActionPerformedEvent $event): bool => $event->getOperation() === 'deck.board_share.created'
+			&& $event->getParameters()['boardId'] === 123
+			&& $event->getParameters()['sharedWith'] === 'admin'
+			&& $event->getParameters()['shareType'] === 'user';
+		$dispatchMatcher = self::exactly(2);
+		$this->eventDispatcher->expects($dispatchMatcher)
 			->method('dispatchTyped')
-			->withConsecutive([$this->callback(function (AclCreatedEvent $event) use ($acl) {
-				$eventAcl = $event->getAcl();
-				return $eventAcl->getBoardId() === $acl->getBoardId()
-					&& $eventAcl->getType() === $acl->getType()
-					&& $eventAcl->getParticipant() === $acl->getParticipant()
-					&& $eventAcl->getPermissionEdit() === $acl->getPermissionEdit()
-					&& $eventAcl->getPermissionShare() === $acl->getPermissionShare()
-					&& $eventAcl->getPermissionManage() === $acl->getPermissionManage()
-					&& $eventAcl->getCreatedAt() > 0
-					&& $eventAcl->getLastModifiedAt() > 0;
-			})], [$this->callback(fn (CriticalActionPerformedEvent $event): bool => $event->getOperation() === 'deck.board_share.created'
-				&& $event->getParameters()['boardId'] === 123
-				&& $event->getParameters()['sharedWith'] === 'admin'
-				&& $event->getParameters()['shareType'] === 'user')]);
+			->willReturnCallback(function ($event) use ($dispatchMatcher, $aclCreatedCheck, $criticalActionCheck) {
+				match ($dispatchMatcher->numberOfInvocations()) {
+					1 => self::assertTrue($aclCreatedCheck($event)),
+					2 => self::assertTrue($criticalActionCheck($event)),
+					default => throw new \LogicException('Unexpected invocation'),
+				};
+			});
 		$this->assertEquals($expected, $this->service->addAcl(
 			123, Acl::PERMISSION_TYPE_USER, 'admin', $providedAcl[0], $providedAcl[1], $providedAcl[2]
 		));
@@ -616,6 +638,7 @@ class BoardServiceTest extends TestCase {
 		$this->assertFalse($result->getPermissionManage());
 	}
 
+	#[Group('DB')]
 	public function testDeleteAcl() {
 		$acl = new Acl();
 		$acl->setBoardId(123);
@@ -641,14 +664,23 @@ class BoardServiceTest extends TestCase {
 			->method('delete')
 			->with($acl)
 			->willReturn($acl);
-		$this->eventDispatcher->expects(self::exactly(2))
+		$criticalActionCheck = fn (CriticalActionPerformedEvent $event): bool => $event->getOperation() === 'deck.board_share.deleted'
+			&& $event->getLogMessage() === 'Share %s of board %s with %s "%s" was removed (permissions: %s)'
+			&& $event->getParameters() === ['aclId' => null, 'boardId' => 123, 'shareType' => 'user', 'sharedWith' => 'admin', 'permissions' => 'read, edit, share, manage'];
+		$dispatchMatcher = self::exactly(2);
+		$this->eventDispatcher->expects($dispatchMatcher)
 			->method('dispatchTyped')
-			->withConsecutive([new AclDeletedEvent($acl)], [$this->callback(fn (CriticalActionPerformedEvent $event): bool => $event->getOperation() === 'deck.board_share.deleted'
-				&& $event->getLogMessage() === 'Share %s of board %s with %s "%s" was removed (permissions: %s)'
-				&& $event->getParameters() === ['aclId' => null, 'boardId' => 123, 'shareType' => 'user', 'sharedWith' => 'admin', 'permissions' => 'read, edit, share, manage'])]);
+			->willReturnCallback(function ($event) use ($dispatchMatcher, $acl, $criticalActionCheck) {
+				match ($dispatchMatcher->numberOfInvocations()) {
+					1 => self::assertEquals(new AclDeletedEvent($acl), $event),
+					2 => self::assertTrue($criticalActionCheck($event)),
+					default => throw new \LogicException('Unexpected invocation'),
+				};
+			});
 		$this->assertEquals($acl, $this->service->deleteAcl(123));
 	}
 
+	#[Group('DB')]
 	public function testLeaveLogsCriticalAction(): void {
 		$acl = new Acl();
 		$acl->setId(9);

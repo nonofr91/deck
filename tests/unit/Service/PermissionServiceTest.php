@@ -142,10 +142,16 @@ class PermissionServiceTest extends \Test\TestCase {
 		$userBoard = new Board();
 		$userBoard->setOwner('user1');
 
-		$this->boardMapper->expects($this->exactly(2))
+		$expectedIds = [123, 234];
+		$expectedBoards = [$adminBoard, $userBoard];
+		$findMatcher = $this->exactly(2);
+		$this->boardMapper->expects($findMatcher)
 			->method('find')
-			->withConsecutive([123], [234])
-			->willReturnOnConsecutiveCalls($adminBoard, $userBoard);
+			->willReturnCallback(function ($id) use ($findMatcher, $expectedIds, $expectedBoards) {
+				$invocation = $findMatcher->numberOfInvocations();
+				self::assertSame($expectedIds[$invocation - 1], $id);
+				return $expectedBoards[$invocation - 1];
+			});
 
 		$this->assertEquals(true, $this->service->userIsBoardOwner(123));
 		$this->assertEquals(false, $this->service->userIsBoardOwner(234));
@@ -360,10 +366,14 @@ class PermissionServiceTest extends \Test\TestCase {
 			->method('find')
 			->with(123)
 			->willReturn($board);
-		$this->userManager->expects($this->any())
+		$expectedUsers = ['user1', 'user2'];
+		$userExistsMatcher = $this->any();
+		$this->userManager->expects($userExistsMatcher)
 			->method('userExists')
-			->withConsecutive(['user1'], ['user2'])
-			->willReturnOnConsecutiveCalls(true, true);
+			->willReturnCallback(function ($user) use ($userExistsMatcher, $expectedUsers) {
+				self::assertSame($expectedUsers[$userExistsMatcher->numberOfInvocations() - 1], $user);
+				return true;
+			});
 
 		$group = $this->createMock(IGroup::class);
 		$group->expects($this->once())

@@ -121,14 +121,18 @@ class NotificationHelperTest extends \Test\TestCase {
 		$param3 = 'board:234:notify-due';
 		$DUE_ASSIGNED = ConfigService::SETTING_BOARD_NOTIFICATION_DUE_ASSIGNED;
 
-		$this->config->expects($this->exactly(3))
+		$expectedParams = [
+			[$param1[0], $param2, $param3, $DUE_ASSIGNED],
+			[$param1[1], $param2, $param3, $DUE_ASSIGNED],
+			[$param1[2], $param2, $param3, $DUE_ASSIGNED],
+		];
+		$getUserValueMatcher = $this->exactly(3);
+		$this->config->expects($getUserValueMatcher)
 			->method('getUserValue')
-			->withConsecutive(
-				[$param1[0], $param2, $param3, $DUE_ASSIGNED],
-				[$param1[1], $param2, $param3, $DUE_ASSIGNED],
-				[$param1[2], $param2, $param3, $DUE_ASSIGNED],
-			)
-			->willReturn(ConfigService::SETTING_BOARD_NOTIFICATION_DUE_ALL);
+			->willReturnCallback(function (...$args) use ($getUserValueMatcher, $expectedParams) {
+				self::assertEquals($expectedParams[$getUserValueMatcher->numberOfInvocations() - 1], array_slice($args, 0, count($expectedParams[$getUserValueMatcher->numberOfInvocations() - 1])));
+				return ConfigService::SETTING_BOARD_NOTIFICATION_DUE_ALL;
+			});
 
 		$card = Card::fromParams([
 			'notified' => false,
@@ -184,9 +188,13 @@ class NotificationHelperTest extends \Test\TestCase {
 		$this->notificationManager->expects($this->exactly(3))
 			->method('createNotification')
 			->willReturnOnConsecutiveCalls($n1, $n2, $n3);
-		$this->notificationManager->expects($this->exactly(3))
+		$expectedNotifications = [$n1, $n2, $n3];
+		$notifyMatcher = $this->exactly(3);
+		$this->notificationManager->expects($notifyMatcher)
 			->method('notify')
-			->withConsecutive([$n1], [$n2], [$n3]);
+			->willReturnCallback(function ($notification) use ($notifyMatcher, $expectedNotifications) {
+				self::assertEquals($expectedNotifications[$notifyMatcher->numberOfInvocations() - 1], $notification);
+			});
 
 		$this->cardMapper->expects($this->once())
 			->method('markNotified')
@@ -201,14 +209,18 @@ class NotificationHelperTest extends \Test\TestCase {
 		$param3 = 'board:234:notify-due';
 		$DUE_ASSIGNED = ConfigService::SETTING_BOARD_NOTIFICATION_DUE_ASSIGNED;
 
-		$this->config->expects($this->exactly(3))
+		$expectedParams = [
+			[$param1[0], $param2, $param3, $DUE_ASSIGNED],
+			[$param1[1], $param2, $param3, $DUE_ASSIGNED],
+			[$param1[2], $param2, $param3, $DUE_ASSIGNED],
+		];
+		$getUserValueMatcher = $this->exactly(3);
+		$this->config->expects($getUserValueMatcher)
 			->method('getUserValue')
-			->withConsecutive(
-				[$param1[0], $param2, $param3, $DUE_ASSIGNED],
-				[$param1[1], $param2, $param3, $DUE_ASSIGNED],
-				[$param1[2], $param2, $param3, $DUE_ASSIGNED]
-			)
-			->willReturn($DUE_ASSIGNED);
+			->willReturnCallback(function (...$args) use ($getUserValueMatcher, $expectedParams, $DUE_ASSIGNED) {
+				self::assertEquals($expectedParams[$getUserValueMatcher->numberOfInvocations() - 1], array_slice($args, 0, count($expectedParams[$getUserValueMatcher->numberOfInvocations() - 1])));
+				return $DUE_ASSIGNED;
+			});
 
 		$users = [
 			new DummyUser('foo'), new DummyUser('bar'), new DummyUser('asd')
@@ -270,9 +282,13 @@ class NotificationHelperTest extends \Test\TestCase {
 		$this->notificationManager->expects($this->exactly(3))
 			->method('createNotification')
 			->willReturnOnConsecutiveCalls($n1, $n2, $n3);
-		$this->notificationManager->expects($this->exactly(3))
+		$expectedNotifications = [$n1, $n2, $n3];
+		$notifyMatcher = $this->exactly(3);
+		$this->notificationManager->expects($notifyMatcher)
 			->method('notify')
-			->withConsecutive([$n1], [$n2], [$n3]);
+			->willReturnCallback(function ($notification) use ($notifyMatcher, $expectedNotifications) {
+				self::assertEquals($expectedNotifications[$notifyMatcher->numberOfInvocations() - 1], $notification);
+			});
 
 		$this->cardMapper->expects($this->once())
 			->method('markNotified')
@@ -288,14 +304,20 @@ class NotificationHelperTest extends \Test\TestCase {
 		$DUE_ASSIGNED = ConfigService::SETTING_BOARD_NOTIFICATION_DUE_ASSIGNED;
 		$DUE_OFF = ConfigService::SETTING_BOARD_NOTIFICATION_DUE_OFF;
 
-		$this->config->expects($this->exactly(3))
+		$expectedParams = [
+			[$param1[0], $param2, $param3, $DUE_ASSIGNED],
+			[$param1[1], $param2, $param3, $DUE_ASSIGNED],
+			[$param1[2], $param2, $param3, $DUE_ASSIGNED],
+		];
+		$expectedReturns = [$DUE_ASSIGNED, $DUE_ASSIGNED, $DUE_OFF];
+		$getUserValueMatcher = $this->exactly(3);
+		$this->config->expects($getUserValueMatcher)
 			->method('getUserValue')
-			->withConsecutive(
-				[$param1[0], $param2, $param3, $DUE_ASSIGNED],
-				[$param1[1], $param2, $param3, $DUE_ASSIGNED],
-				[$param1[2], $param2, $param3, $DUE_ASSIGNED]
-			)
-			->willReturnOnConsecutiveCalls($DUE_ASSIGNED, $DUE_ASSIGNED, $DUE_OFF);
+			->willReturnCallback(function (...$args) use ($getUserValueMatcher, $expectedParams, $expectedReturns) {
+				$invocation = $getUserValueMatcher->numberOfInvocations();
+				self::assertEquals($expectedParams[$invocation - 1], array_slice($args, 0, count($expectedParams[$invocation - 1])));
+				return $expectedReturns[$invocation - 1];
+			});
 
 		$users = [
 			new DummyUser('foo'), new DummyUser('bar'), new DummyUser('asd')
@@ -350,9 +372,13 @@ class NotificationHelperTest extends \Test\TestCase {
 		$this->notificationManager->expects($this->exactly(2))
 			->method('createNotification')
 			->willReturnOnConsecutiveCalls($n1, $n2);
-		$this->notificationManager->expects($this->exactly(2))
+		$expectedNotifications = [$n1, $n2];
+		$notifyMatcher = $this->exactly(2);
+		$this->notificationManager->expects($notifyMatcher)
 			->method('notify')
-			->withConsecutive([$n1], [$n2]);
+			->willReturnCallback(function ($notification) use ($notifyMatcher, $expectedNotifications) {
+				self::assertEquals($expectedNotifications[$notifyMatcher->numberOfInvocations() - 1], $notification);
+			});
 
 		$this->cardMapper->expects($this->once())
 			->method('markNotified')
@@ -521,9 +547,13 @@ class NotificationHelperTest extends \Test\TestCase {
 		$this->notificationManager->expects($this->exactly(2))
 			->method('createNotification')
 			->willReturnOnConsecutiveCalls($notification1, $notification2);
-		$this->notificationManager->expects($this->exactly(2))
+		$expectedNotifications = [$notification1, $notification2];
+		$notifyMatcher = $this->exactly(2);
+		$this->notificationManager->expects($notifyMatcher)
 			->method('notify')
-			->withConsecutive([$notification1], [$notification2]);
+			->willReturnCallback(function ($notification) use ($notifyMatcher, $expectedNotifications) {
+				self::assertEquals($expectedNotifications[$notifyMatcher->numberOfInvocations() - 1], $notification);
+			});
 
 		$this->notificationHelper->sendMention($comment);
 	}

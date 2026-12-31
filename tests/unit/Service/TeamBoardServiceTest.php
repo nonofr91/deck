@@ -137,9 +137,14 @@ class TeamBoardServiceTest extends TestCase {
 			->method('findAllAttachedToTeam')
 			->with('team-a')
 			->willReturn([$boardA, $boardB]);
-		$this->boardMapper->expects($this->exactly(2))
+		$expectedBoards = [$boardA, $boardB];
+		$deleteMatcher = $this->exactly(2);
+		$this->boardMapper->expects($deleteMatcher)
 			->method('delete')
-			->withConsecutive([$boardA], [$boardB]);
+			->willReturnCallback(function ($board) use ($deleteMatcher, $expectedBoards) {
+				self::assertEquals($expectedBoards[$deleteMatcher->numberOfInvocations() - 1], $board);
+				return $board;
+			});
 
 		$this->service->deleteBoardsAttachedToTeam('team-a');
 

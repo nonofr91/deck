@@ -104,13 +104,13 @@ class ActivityManagerTest extends TestCase {
 				if ($format !== '') {
 					$this->assertStringContainsString('{user}', $format);
 				} else {
-					self::addWarning('No activity string found for ' . $constant);
+					trigger_error('No activity string found for ' . $constant, E_USER_WARNING);
 				}
 				$format = $this->activityManager->getActivityFormat('cz', $value, [], true);
 				if ($format !== '') {
 					$this->assertStringStartsWith('You', $format);
 				} else {
-					self::addWarning('No own activity string found for ' . $constant);
+					trigger_error('No own activity string found for ' . $constant, E_USER_WARNING);
 				}
 			}
 		}
@@ -323,13 +323,17 @@ class ActivityManagerTest extends TestCase {
 		$event->expects(self::once())
 			->method('getObjectId')
 			->willReturn(1);
-		$event->expects(self::exactly(2))
+		$setAffectedUserMatcher = self::exactly(2);
+		$event->expects($setAffectedUserMatcher)
 			->method('setAffectedUser')
-			->withConsecutive(
-				['user1'],
-				['user2'],
-			)
-			->willReturnSelf();
+			->willReturnCallback(function ($user) use ($setAffectedUserMatcher, $event) {
+				match ($setAffectedUserMatcher->numberOfInvocations()) {
+					1 => self::assertSame('user1', $user),
+					2 => self::assertSame('user2', $user),
+					default => throw new \LogicException('Unexpected invocation'),
+				};
+				return $event;
+			});
 
 		$mapper = null;
 		switch ($objectType) {

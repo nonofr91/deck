@@ -105,14 +105,20 @@ class CardApiControllerTest extends \Test\TestCase {
 		$card->setId($this->cardExample['id']);
 		$card->setStackId($this->stackExample['id']);
 
-		$this->request->expects($this->exactly(2))
+		$getParamMatcher = $this->exactly(2);
+		$this->request->expects($getParamMatcher)
 			->method('getParam')
-			->withConsecutive(
-				['cardId'],
-				['stackId']
-			)->willReturnonConsecutiveCalls(
-				$this->cardExample['id'],
-				$this->stackExample['id']);
+			->willReturnCallback(function ($param) use ($getParamMatcher) {
+				match ($getParamMatcher->numberOfInvocations()) {
+					1 => self::assertSame('cardId', $param),
+					2 => self::assertSame('stackId', $param),
+					default => throw new \LogicException('Unexpected invocation'),
+				};
+				return match ($param) {
+					'cardId' => $this->cardExample['id'],
+					'stackId' => $this->stackExample['id'],
+				};
+			});
 
 		$this->cardService->expects($this->once())
 			->method('update')

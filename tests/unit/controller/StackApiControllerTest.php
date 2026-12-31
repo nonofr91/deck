@@ -127,13 +127,20 @@ class StackApiControllerTest extends \Test\TestCase {
 	}
 
 	public function testUpdate() {
-		$this->request->expects($this->exactly(2))
+		$getParamMatcher = $this->exactly(2);
+		$this->request->expects($getParamMatcher)
 			->method('getParam')
-			->withConsecutive(
-				['stackId'],
-				['boardId']
-			)
-			->willReturnonConsecutiveCalls($this->exampleStack['id'], $this->exampleBoard['boardId']);
+			->willReturnCallback(function ($param) use ($getParamMatcher) {
+				match ($getParamMatcher->numberOfInvocations()) {
+					1 => self::assertSame('stackId', $param),
+					2 => self::assertSame('boardId', $param),
+					default => throw new \LogicException('Unexpected invocation'),
+				};
+				return match ($param) {
+					'stackId' => $this->exampleStack['id'],
+					'boardId' => $this->exampleBoard['boardId'],
+				};
+			});
 
 		$stack = new Stack();
 		$stack->setId($this->exampleStack['id']);

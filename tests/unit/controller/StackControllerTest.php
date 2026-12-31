@@ -30,6 +30,7 @@ use OCA\Deck\Db\Stack;
 use OCA\Deck\Service\StackService;
 use OCP\AppFramework\Controller;
 use OCP\IRequest;
+use PHPUnit\Framework\Attributes\Group;
 
 class StackControllerTest extends \Test\TestCase {
 
@@ -59,6 +60,7 @@ class StackControllerTest extends \Test\TestCase {
 		);
 	}
 
+	#[Group('DB')]
 	public function testIndex() {
 		$this->stackService->expects($this->once())->method('findAll');
 		$this->controller->index(1);
